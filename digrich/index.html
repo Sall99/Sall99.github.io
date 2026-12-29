@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Dig Rich (WebGL Demo) — HillLabs</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050d10;
+      --surface: #0b1b20;
+      --border: rgba(255, 255, 255, 0.1);
+      --cyan: #42e8e0;
+      --gold: #f5c542;
+      --text: #f2f8f7;
+      --muted: #92b0b3;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background:
+        radial-gradient(40rem 28rem at 50% 0%, rgba(66, 232, 224, 0.12), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+    }
+    .bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #00853f 0 33.33%, #fdef42 33.33% 66.66%, #e31b23 66.66% 100%);
+      z-index: 50;
+    }
+    .topbar {
+      height: 58px;
+      margin-top: 3px;
+      padding: 0 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: rgba(5, 13, 16, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+    .left {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      min-width: 0;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .back-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .game-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+    .game-chip img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    .game-chip strong {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.98rem;
+      white-space: nowrap;
+    }
+    .game-chip span {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.7rem;
+      color: var(--cyan);
+      background: rgba(66, 232, 224, 0.12);
+      border: 1px solid rgba(66, 232, 224, 0.3);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .right {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .stage {
+      height: calc(100% - 61px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    #unity-fullscreen-container {
+      position: relative;
+      height: 100%;
+      max-height: 920px;
+      aspect-ratio: 9 / 16;
+      max-width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #061013;
+      border: 1px solid rgba(66, 232, 224, 0.3);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #061013;
+    }
+    .loader-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 2rem;
+      background:
+        radial-gradient(24rem 18rem at 50% 35%, rgba(66, 232, 224, 0.18), transparent 70%),
+        #071419;
+      z-index: 10;
+      transition: opacity 0.35s ease;
+    }
+    .loader-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loader-icon {
+      width: 88px;
+      height: 88px;
+      border-radius: 22px;
+      border: 2px solid rgba(245, 197, 66, 0.55);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+    }
+    .loader-title {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 1.35rem;
+      margin: 0;
+    }
+    .loader-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: -0.5rem 0 0;
+    }
+    .progress-track {
+      width: min(260px, 82%);
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 4%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      transition: width 0.15s ease;
+    }
+    #unity-warning {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 20;
+      font-size: 0.8rem;
+    }
+    @media (max-width: 640px) {
+      .stage { padding: 0; }
+      #unity-fullscreen-container {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        aspect-ratio: auto;
+        border-radius: 0;
+        border: none;
+      }
+      .hide-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="left">
+      <a class="back-btn" href="../index.html">&larr; HillLabs</a>
+      <div class="game-chip">
+        <img src="../assets/images/digrich-icon.jpg" alt="Dig Rich" />
+        <strong>Dig Rich</strong>
+        <span class="hide-mobile">WebGL Demo</span>
+      </div>
+    </div>
+    <div class="right">
+      <a class="icon-btn hide-mobile" href="../digrich-privacy.html">Privacy</a>
+      <button type="button" class="icon-btn" id="fullscreen-btn">Fullscreen</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="unity-fullscreen-container">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+      <div class="loader-overlay" id="loader-overlay">
+        <img class="loader-icon" src="../assets/images/digrich-icon.jpg" alt="Dig Rich" />
+        <h1 class="loader-title">Dig Rich</h1>
+        <p class="loader-sub" id="loader-pct">Loading WebGL… 0%</p>
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+      <div id="unity-warning"></div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("unity-canvas");
+    const loaderOverlay = document.getElementById("loader-overlay");
+    const progressFill = document.getElementById("progress-fill");
+    const loaderPct = document.getElementById("loader-pct");
+    const warningBanner = document.getElementById("unity-warning");
+    const fullscreenBtn = document.getElementById("fullscreen-btn");
+
+    function unityShowBanner(msg, type) {
+      const div = document.createElement("div");
+      div.textContent = msg;
+      div.style.padding = "8px 12px";
+      div.style.borderRadius = "8px";
+      div.style.marginTop = "6px";
+      div.style.background = type === "error" ? "rgba(220, 38, 38, 0.92)" : "rgba(245, 197, 66, 0.92)";
+      div.style.color = type === "error" ? "#fff" : "#081214";
+      warningBanner.appendChild(div);
+      if (type !== "error") {
+        setTimeout(() => div.remove(), 5000);
+      }
+    }
+
+    const lang = (() => {
+      const q = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase();
+      if (q === "en" || q === "fr") return q;
+      const s = localStorage.getItem("hilllabs_lang");
+      return s === "en" ? "en" : "fr";
+    })();
+    const txt = lang === "en"
+      ? { demo: "WebGL Demo", privacy: "Privacy", fs: "Fullscreen", loading: "Loading WebGL…", err: "WebGL Error" }
+      : { demo: "Démo WebGL", privacy: "Confidentialité", fs: "Plein écran", loading: "Chargement WebGL…", err: "Erreur WebGL" };
+    document.documentElement.lang = lang;
+    document.querySelector(".game-chip span").textContent = txt.demo;
+    document.querySelector(".right a").textContent = txt.privacy;
+    fullscreenBtn.textContent = txt.fs;
+    loaderPct.textContent = `${txt.loading} 0%`;
+
+    const buildUrl = "Build";
+    const config = {
+      arguments: [],
+      dataUrl: buildUrl + "/WebGL.data.unityweb",
+      frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+      codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      fullscreenElementID: "unity-fullscreen-container",
+      companyName: "HillLabs",
+      productName: "Dig Rich",
+      productVersion: "1.0.0",
+      showBanner: unityShowBanner
+    };
+
+    const script = document.createElement("script");
+    script.src = buildUrl + "/WebGL.loader.js";
+    script.onload = () => {
+      createUnityInstance(canvas, config, (progress) => {
+        const pct = Math.round(progress * 100);
+        progressFill.style.width = Math.max(4, pct) + "%";
+        loaderPct.textContent = `${txt.loading} ${pct}%`;
+      }).then((unityInstance) => {
+        loaderOverlay.classList.add("hidden");
+        fullscreenBtn.onclick = () => unityInstance.SetFullscreen(1);
+      }).catch((err) => {
+        loaderPct.textContent = txt.err;
+        unityShowBanner(String(err), "error");
+      });
+    };
+    script.onerror = () => {
+      loaderPct.textContent = "Failed to load WebGL loader.";
+      unityShowBanner("Unable to load Build/WebGL.loader.js", "error");
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
